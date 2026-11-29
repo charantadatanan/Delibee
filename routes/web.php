@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\EmailVerificationCodeController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\Seller\ProductPhotoController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +64,8 @@ Route::middleware(['auth', 'verified', 'seller'])->group(function () {
     Route::livewire('seller/dashboard', 'pages::seller.dashboard')->name('seller.dashboard');
     Route::livewire('seller/analytics', 'pages::seller.analytics')->name('seller.analytics');
     Route::livewire('seller/products', 'pages::seller.products')->name('seller.products');
+    Route::post('seller/products/{product}/photos', [ProductPhotoController::class, 'store'])
+        ->name('seller.products.photos.store');
     Route::livewire('seller/orders', 'pages::seller.orders')->name('seller.orders');
 });
 

@@ -178,7 +178,7 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
 
         unset($this->products, $this->lowStockCount);
 
-        \Flux\Flux::toast('Product listed.', variant: 'success');
+        \Flux\Flux::toast('Product listed. Add photos from the product card.', variant: 'success');
     }
 
     private function uniqueSlug(string $name): string
@@ -200,6 +200,24 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
 @endphp
 
 <div class="space-y-5">
+    @if (session('status'))
+        <div class="rounded-2xl border border-leaf/40 bg-leaf/10 px-4 py-3 text-sm font-medium text-leaf dark:text-emerald-300" role="status">
+            {{ session('status') }}
+        </div>
+    @endif
+
+    @if ($errors->has('photos') || $errors->has('photos.*'))
+        <div class="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300" role="alert">
+            @foreach ($errors->get('photos') as $message)
+                <p>{{ $message }}</p>
+            @endforeach
+            @foreach ($errors->get('photos.*') as $messages)
+                @foreach ($messages as $message)
+                    <p>{{ $message }}</p>
+                @endforeach
+            @endforeach
+        </div>
+    @endif
     <x-ui.mobile-header :title="__('Inventory')" :back="route('seller.dashboard')" />
 
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -334,7 +352,12 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
                     </select>
                     @error('category') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                 </label>
+
             </div>
+
+            <p class="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                Photos can be added after publishing with the Add image action on the product card.
+            </p>
 
             <button type="submit" wire:loading.attr="disabled" class="ui-btn mt-4">
                 <span wire:loading.remove wire:target="save">Publish product</span>
@@ -403,6 +426,51 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
                                 <flux:icon name="arrow-up-right" class="size-3.5" />
                             </a>
                         </div>
+
+                        <details class="mt-3 rounded-xl border border-ink/15 bg-white/60 p-3 dark:border-zinc-800 dark:bg-zinc-950/60"
+                                 @if ($errors->has('photos') || $errors->has('photos.*')) open @endif>
+                            <summary class="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border border-ink/40 bg-white px-3.5 text-xs font-semibold text-ink marker:content-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+                                <flux:icon name="photo" class="size-3.5" />
+                                Add image
+                            </summary>
+
+                            <form method="POST"
+                                  action="{{ route('seller.products.photos.store', $product) }}"
+                                  enctype="multipart/form-data"
+                                  class="mt-3 space-y-2">
+                                @csrf
+
+                                @if ($product->images->isNotEmpty())
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach ($product->images as $image)
+                                            <img src="{{ \Illuminate\Support\Facades\Storage::url($image->path) }}"
+                                                 alt=""
+                                                 loading="lazy"
+                                                 class="size-12 rounded-lg border border-ink/20 object-cover dark:border-zinc-700">
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <label class="block">
+                                    <span class="ui-label">New images</span>
+                                    <input type="file"
+                                           name="photos[]"
+                                           multiple
+                                           required
+                                           accept="image/jpeg,image/png,image/webp"
+                                           class="ui-field mt-1 min-h-11 cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-honey file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink">
+                                </label>
+
+                                <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                    Up to 10 photos per product; JPG, PNG or WebP, 5 MB each, 20 MB total. The first photo is the card image.
+                                </p>
+
+                                <button type="submit" class="ui-btn ui-btn-sm">
+                                    <flux:icon name="arrow-up-tray" class="size-3.5" />
+                                    Upload
+                                </button>
+                            </form>
+                        </details>
                     </article>
                 @endforeach
             </div>
