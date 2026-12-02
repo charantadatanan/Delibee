@@ -1,7 +1,7 @@
 @props([
     'href',
     'label' => 'Return',
-    'showOnMobile' => false,
+    'showOnMobile' => true,
 ])
 
 @php

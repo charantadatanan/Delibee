@@ -146,6 +146,48 @@ it('allows riders through the rider middleware and forbids customers', function 
     $this->actingAs($customer)->get('/_delivery/rider-ping')->assertForbidden();
 });
 
+it('lets a rider claim multiple unassigned deliveries', function () {
+    $riderUser = User::factory()->create();
+    $rider = DeliveryRider::create([
+        'user_id' => $riderUser->id,
+        'vehicle_type' => 'motorcycle',
+        'plate_number' => 'ABC 1234',
+        'status' => 'active',
+    ]);
+
+    $service = app(DeliveryService::class);
+    $first = $service->createForOrder(Order::factory()->create());
+    $second = $service->createForOrder(Order::factory()->create());
+
+    $first = $service->claim($first, $rider, $riderUser);
+    $second = $service->claim($second, $rider, $riderUser);
+
+    expect($first->status)->toBe(DeliveryStatus::Assigned)
+        ->and($second->status)->toBe(DeliveryStatus::Assigned)
+        ->and($first->rider_id)->toBe($rider->id)
+        ->and($second->rider_id)->toBe($rider->id)
+        ->and($rider->deliveries()->count())->toBe(2)
+        ->and($first->assignments()->count())->toBe(1)
+        ->and($first->events()->where('status', DeliveryStatus::Assigned)->count())->toBe(1);
+});
+
+it('rejects a claim when another rider already took the delivery', function () {
+    $firstUser = User::factory()->create();
+    $firstRider = DeliveryRider::create(['user_id' => $firstUser->id, 'status' => 'active']);
+
+    $secondUser = User::factory()->create();
+    $secondRider = DeliveryRider::create(['user_id' => $secondUser->id, 'status' => 'active']);
+
+    $service = app(DeliveryService::class);
+    $delivery = $service->createForOrder(Order::factory()->create());
+
+    $service->claim($delivery, $firstRider, $firstUser);
+
+    expect(fn () => $service->claim($delivery->fresh(), $secondRider, $secondUser))
+        ->toThrow(DeliveryException::class)
+        ->and($delivery->fresh()->rider_id)->toBe($firstRider->id);
+});
+
 it('enforces one delivery per order in the database', function () {
     $order = Order::factory()->create();
     $service = app(DeliveryService::class);

@@ -95,6 +95,8 @@ new #[Title('Delivery Tracking')] class extends Component
         </x-slot:actions>
     </x-ui.mobile-header>
 
+    <x-ui.return-button :href="route('orders.show', $order)" />
+
     <div class="hidden lg:flex lg:items-start lg:justify-between lg:gap-6">
         <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Bee Flight</p>

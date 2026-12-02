@@ -45,6 +45,56 @@ new #[Title('My Deliveries')] class extends Component
             ->paginate(20);
     }
 
+    /**
+     * Unassigned deliveries any active rider may take.
+     */
+    #[Computed]
+    public function availableDeliveries()
+    {
+        $rider = $this->rider();
+
+        if ($rider === null) {
+            return new LengthAwarePaginator([], 0, 10);
+        }
+
+        return Delivery::query()
+            ->where('status', DeliveryStatus::Pending)
+            ->whereNull('rider_id')
+            ->with(['order.user', 'order.business', 'order.items'])
+            ->orderBy('created_at')
+            ->paginate(10, ['*'], 'availablePage');
+    }
+
+    public function claimDelivery(int $deliveryId): void
+    {
+        $rider = $this->rider();
+
+        if ($rider === null) {
+            abort(403);
+        }
+
+        $delivery = Delivery::query()->whereKey($deliveryId)->first();
+
+        if ($delivery === null) {
+            abort(404);
+        }
+
+        try {
+            app(DeliveryService::class)->claim($delivery, $rider, auth()->user());
+        } catch (\Throwable $exception) {
+            Flux::toast(
+                $exception->getMessage() ?: 'This delivery could not be claimed.',
+                variant: 'danger',
+            );
+
+            return;
+        }
+
+        unset($this->availableDeliveries, $this->deliveries);
+
+        Flux::toast('Delivery claimed. It is now in your saddlebag.', variant: 'success');
+    }
+
     public function nextFor(Delivery $delivery): ?DeliveryStatus
     {
         return app(DeliveryService::class)->nextStatus($delivery);
@@ -183,6 +233,8 @@ new #[Title('My Deliveries')] class extends Component
         </x-slot:actions>
     </x-ui.mobile-header>
 
+    <x-ui.return-button :href="route('dashboard')" />
+
     <div class="hidden lg:flex lg:items-end lg:justify-between lg:gap-4">
         <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Rider desk</p>
@@ -209,6 +261,68 @@ new #[Title('My Deliveries')] class extends Component
             </div>
         @endif
     </div>
+
+    @if ($this->rider() && $this->availableDeliveries()->isNotEmpty())
+        <section class="ui-card-honey p-4 sm:p-5" aria-label="Available deliveries">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">Dispatch pool</p>
+                    <h2 class="mt-0.5 font-display text-2xl font-semibold">Available to take</h2>
+                    <p class="mt-1 text-xs text-zinc-700">
+                        Unassigned Bee Flights. Take as many as you can carry — each one moves to your saddlebag.
+                    </p>
+                </div>
+                <span class="ui-chip">{{ $this->availableDeliveries()->total() }} open</span>
+            </div>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                @foreach ($this->availableDeliveries() as $available)
+                    @php
+                        $availableOrder = $available->order;
+                        $availableAddress = $availableOrder?->shipping_address ?? [];
+                        $availableFee = (int) ($available->fee_minor ?? 0);
+                        $availableCurrency = $available->currency ?: ($availableOrder?->currency ?? 'PHP');
+                    @endphp
+
+                    <article class="rounded-xl border border-ink/40 bg-white/70 p-3 dark:border-zinc-700 dark:bg-zinc-950">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="truncate font-display text-base font-semibold">
+                                    {{ $availableOrder?->number ? '#'.$availableOrder->number : 'Delivery #'.$available->id }}
+                                </p>
+                                <p class="mt-0.5 truncate text-xs text-zinc-600 dark:text-zinc-400">
+                                    {{ $availableOrder?->business?->name ?? 'Marketplace seller' }}
+                                    · {{ $availableOrder?->items->count() ?? 0 }} {{ Str::plural('item', $availableOrder?->items->count() ?? 0) }}
+                                </p>
+                            </div>
+                            <p class="ui-price shrink-0 text-sm">{{ Money::format($availableFee, $availableCurrency) }}</p>
+                        </div>
+
+                        <p class="mt-2 flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                            <flux:icon name="map-pin" class="size-3.5 shrink-0" />
+                            <span class="truncate">
+                                {{ $availableAddress['city'] ?? 'Address at pickup' }}
+                                @if (! empty($availableAddress['postal_code']))
+                                    {{ $availableAddress['postal_code'] }}
+                                @endif
+                            </span>
+                        </p>
+
+                        <button type="button"
+                                wire:click="claimDelivery({{ $available->id }})"
+                                wire:confirm="Take this delivery?"
+                                wire:loading.attr="disabled"
+                                class="ui-btn ui-btn-sm mt-3">
+                            <flux:icon name="hand-raised" class="size-4" />
+                            Take delivery
+                        </button>
+                    </article>
+                @endforeach
+            </div>
+
+            <div class="mt-4">{{ $this->availableDeliveries()->links() }}</div>
+        </section>
+    @endif
 
     @if ($this->rider() === null)
         <x-ui.empty-state

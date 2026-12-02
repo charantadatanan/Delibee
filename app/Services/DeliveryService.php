@@ -87,6 +87,52 @@ class DeliveryService
     }
 
     /**
+     * A rider takes an unassigned delivery from the pool. Locking the row
+     * prevents two riders claiming the same delivery at once, and one rider
+     * may hold any number of deliveries.
+     */
+    public function claim(Delivery $delivery, DeliveryRider $rider, User $actor): Delivery
+    {
+        if ($rider->user_id !== $actor->id) {
+            throw new DeliveryException('Only the rider can claim a delivery for themselves.');
+        }
+
+        return DB::transaction(function () use ($delivery, $rider, $actor): Delivery {
+            $fresh = Delivery::query()
+                ->whereKey($delivery->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($fresh->rider_id !== null || $fresh->status !== DeliveryStatus::Pending) {
+                throw new DeliveryException(
+                    "Delivery {$fresh->tracking_code} has already been taken."
+                );
+            }
+
+            $occurredAt = now();
+
+            $fresh->update([
+                'rider_id' => $rider->id,
+                'status' => DeliveryStatus::Assigned,
+            ]);
+
+            $fresh->assignments()->create([
+                'rider_id' => $rider->id,
+                'assigned_by' => $actor->id,
+                'assigned_at' => $occurredAt,
+            ]);
+
+            $fresh->events()->create([
+                'status' => DeliveryStatus::Assigned,
+                'note' => "Claimed by {$actor->name}.",
+                'created_by' => $actor->id,
+            ]);
+
+            return $fresh->refresh();
+        });
+    }
+
+    /**
      * Move the delivery one step along the state machine and mirror the
      * outcome on the order when it is delivered.
      */

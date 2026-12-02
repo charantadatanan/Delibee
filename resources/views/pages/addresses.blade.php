@@ -203,6 +203,8 @@ new #[Title('Addresses')] class extends Component
 <div class="space-y-5">
     <x-ui.mobile-header :title="__('Addresses')" :back="route('dashboard')" />
 
+    <x-ui.return-button :href="route('dashboard')" />
+
     <div class="hidden lg:block">
         <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Delivery</p>
         <h1 class="mt-1 font-display text-4xl font-semibold tracking-tight">Saved addresses</h1>

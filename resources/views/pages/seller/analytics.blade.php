@@ -21,7 +21,7 @@ new #[Livewire\Attributes\Title('Seller analytics')] class extends Component
 
     public function setPeriod(string $period): void
     {
-        if (! in_array($period, ['7', '30', '90', '365'], true)) {
+        if (! in_array($period, ['7', '30', '120', '365'], true)) {
             return;
         }
 
@@ -86,7 +86,7 @@ new #[Livewire\Attributes\Title('Seller analytics')] class extends Component
                 ];
             });
         } else {
-            $months = $days === 90 ? 3 : 12;
+            $months = $days === 120 ? 4 : 12;
 
             $buckets = collect(range($months - 1, 0))->map(function (int $offset) use ($orders): array {
                 $date = now()->subMonths($offset)->startOfMonth();
@@ -162,7 +162,7 @@ new #[Livewire\Attributes\Title('Seller analytics')] class extends Component
     </div>
 
     <div class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="Analytics period">
-        @foreach ([['7', '7D'], ['30', '30D'], ['90', '3M'], ['365', '1Y']] as [$value, $label])
+        @foreach ([['7', '7D'], ['30', '30D'], ['120', '4M'], ['365', '1Y']] as [$value, $label])
             <button type="button"
                     wire:click="setPeriod('{{ $value }}')"
                     aria-pressed="{{ $period === $value ? 'true' : 'false' }}"
@@ -200,7 +200,7 @@ new #[Livewire\Attributes\Title('Seller analytics')] class extends Component
     <section class="ui-card bg-paper p-4 dark:bg-zinc-900 sm:p-5">
         <div class="flex items-center justify-between gap-3">
             <h2 class="font-display text-xl font-semibold">Revenue over time</h2>
-            <span class="ui-chip">{{ $period === '365' ? '12 months' : ($period === '90' ? '3 months' : $period.' days') }}</span>
+            <span class="ui-chip">{{ $period === '365' ? '12 months' : ($period === '120' ? '4 months' : $period.' days') }}</span>
         </div>
 
         @php($series = $this->series())
