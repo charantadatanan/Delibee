@@ -12,7 +12,7 @@
         ['label' => 'My Orders', 'hint' => $orderCount.' '.Illuminate\Support\Str::plural('order', $orderCount), 'icon' => 'cube', 'route' => route('orders.index')],
         ['label' => 'My Reviews', 'hint' => $reviewCount.' '.Illuminate\Support\Str::plural('review', $reviewCount), 'icon' => 'star', 'route' => route('reviews.index')],
         ['label' => 'Save Items', 'hint' => 'Coming soon', 'icon' => 'bookmark', 'route' => null],
-        ['label' => 'Addresses', 'hint' => 'Set at checkout', 'icon' => 'map-pin', 'route' => null],
+        ['label' => 'Addresses', 'hint' => $user->addresses()->count().' saved', 'icon' => 'map-pin', 'route' => route('addresses.index')],
         ['label' => 'Payment Method', 'hint' => 'Payments on hold', 'icon' => 'wallet', 'route' => null],
     ];
 @endphp
@@ -26,6 +26,8 @@
                 </a>
             </x-slot:actions>
         </x-ui.mobile-header>
+
+        <x-ui.return-button :href="route('marketplace')" />
 
         <div class="grid gap-5 lg:grid-cols-[380px_1fr] lg:items-start">
             {{-- Profile identity --}}

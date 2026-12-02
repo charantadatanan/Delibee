@@ -58,6 +58,16 @@
             </flux:sidebar.nav>
             @endif
 
+            @if (auth()->check() && auth()->user()->hasRole('rider'))
+            <flux:sidebar.nav aria-label="Rider">
+                <flux:sidebar.group :heading="__('Rider')" class="grid">
+                    <flux:sidebar.item icon="truck" :href="route('rider.deliveries')" :current="request()->routeIs('rider.deliveries')" wire:navigate>
+                        {{ __('Deliveries') }}
+                    </flux:sidebar.item>
+                </flux:sidebar.group>
+            </flux:sidebar.nav>
+            @endif
+
             @if (auth()->check() && auth()->user()->isAdmin())
             <flux:sidebar.nav aria-label="Hive Guard">
                 <flux:sidebar.group :heading="__('Hive Guard')" class="grid">
@@ -67,6 +77,14 @@
 
                     <flux:sidebar.item icon="cube" :href="route('admin.orders')" :current="request()->routeIs('admin.orders')" wire:navigate>
                         {{ __('Orders') }}
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item icon="truck" :href="route('admin.deliveries')" :current="request()->routeIs('admin.deliveries')" wire:navigate>
+                        {{ __('Deliveries') }}
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item icon="users" :href="route('admin.riders')" :current="request()->routeIs('admin.riders')" wire:navigate>
+                        {{ __('Riders') }}
                     </flux:sidebar.item>
 
                     <flux:sidebar.item icon="star" :href="route('admin.reviews')" :current="request()->routeIs('admin.reviews')" wire:navigate>

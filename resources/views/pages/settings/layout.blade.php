@@ -9,6 +9,8 @@
 <div class="mx-auto max-w-4xl">
     <x-ui.mobile-header :title="$heading ?? __('Settings')" :logo="false" :back="route('settings.index')" />
 
+    <x-ui.return-button :href="route('settings.index')" class="mt-4" />
+
     <div class="flex items-start gap-6">
         <aside class="hidden w-56 shrink-0 lg:block">
             <nav aria-label="{{ __('Settings') }}" class="ui-card sticky top-24 space-y-1 bg-paper p-2 dark:bg-zinc-900">

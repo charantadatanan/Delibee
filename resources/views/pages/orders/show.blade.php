@@ -193,6 +193,17 @@ new #[Livewire\Attributes\Title('Order Details')] class extends Component
         <x-ui.order-status :status="$order->status" class="mt-2 text-sm" />
     </div>
 
+    <div class="flex flex-wrap items-center gap-2">
+        <x-ui.return-button :href="route('orders.index')" />
+
+        @if ($order->delivery)
+            <a href="{{ route('orders.delivery', $order->number) }}" class="ui-btn ui-btn-sm" wire:navigate>
+                <flux:icon name="truck" class="size-4" />
+                Track delivery
+            </a>
+        @endif
+    </div>
+
     <div class="grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
         <div class="space-y-4">
             <section class="ui-card bg-paper p-4 dark:bg-zinc-900 sm:p-5">

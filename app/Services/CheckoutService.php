@@ -29,6 +29,7 @@ class CheckoutService
     public function __construct(
         private readonly CartService $cart,
         private readonly PointsService $points,
+        private readonly DeliveryService $deliveries,
     ) {}
 
     /**
@@ -147,6 +148,10 @@ class CheckoutService
             Order::class,
             $order->id,
         );
+
+        // Every order gets its pending delivery inside the checkout
+        // transaction, so a failed delivery creation rolls the order back.
+        $this->deliveries->createForOrder($order);
 
         return $order->load(['items', 'business']);
     }

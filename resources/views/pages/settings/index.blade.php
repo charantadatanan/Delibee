@@ -26,6 +26,8 @@
     <div class="mx-auto max-w-3xl space-y-5">
         <x-ui.mobile-header :title="__('Settings')" :logo="false" :back="route('dashboard')" />
 
+        <x-ui.return-button :href="route('dashboard')" />
+
         <div class="hidden lg:block">
             <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Your account</p>
             <h1 class="mt-1 font-display text-4xl font-semibold tracking-tight">Settings</h1>

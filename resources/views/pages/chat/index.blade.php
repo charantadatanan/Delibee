@@ -56,6 +56,8 @@ new #[Livewire\Attributes\Title('Bee Chat')] class extends Component
 <div class="space-y-5">
     <x-ui.mobile-header :title="__('Bee Chat')" :back="route('dashboard')" />
 
+    <x-ui.return-button :href="route('dashboard')" />
+
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Bee Chat</h1>

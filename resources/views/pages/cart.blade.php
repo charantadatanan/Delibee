@@ -68,6 +68,8 @@ new #[Livewire\Attributes\Title('Honey Pot')] class extends Component
 <div class="space-y-5">
     <x-ui.mobile-header :title="'Cart ('.$totalItems.')'" :back="route('marketplace')" />
 
+    <x-ui.return-button :href="route('marketplace')" />
+
     <div class="hidden lg:block">
         <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Honey Pot</p>
         <h1 class="mt-1 font-display text-4xl font-semibold tracking-tight">Your basket, many sellers</h1>

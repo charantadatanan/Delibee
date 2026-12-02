@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\CheckoutException;
+use App\Models\UserAddress;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use Livewire\Attributes\Computed;
@@ -12,18 +13,81 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
 
     public string $line1 = '';
 
+    public string $line2 = '';
+
     public string $city = '';
 
+    public string $state = '';
+
     public string $postalCode = '';
+
+    public string $country = 'PH';
 
     public string $phone = '';
 
     public string $note = '';
 
+    public string $selectedAddressId = '';
+
+    public bool $saveAddress = false;
+
+    public string $addressLabel = 'Home';
+
     public function mount(): void
     {
-        $this->name = auth()->user()->name;
-        $this->phone = auth()->user()->profile?->phone ?? '';
+        $user = auth()->user();
+
+        $this->name = $user->name;
+        $this->phone = $user->profile?->phone ?? '';
+        $this->country = 'PH';
+
+        // A first-time buyer is offered the option to save; a returning one
+        // has to opt in so a one-off delivery does not clutter their list.
+        $this->saveAddress = $user->addresses()->doesntExist();
+
+        $default = $user->addresses()->first();
+
+        if ($default !== null) {
+            $this->fillFromAddress($default);
+        }
+    }
+
+    /**
+     * The relation orders defaults first, then oldest.
+     */
+    #[Computed]
+    public function savedAddresses()
+    {
+        return auth()->user()->addresses()->get();
+    }
+
+    public function updatedSelectedAddressId(mixed $value): void
+    {
+        $address = is_numeric($value)
+            ? auth()->user()->addresses()->find((int) $value)
+            : null;
+
+        if ($address === null) {
+            // Never let a foreign or stale id stay selected.
+            $this->selectedAddressId = '';
+
+            return;
+        }
+
+        $this->fillFromAddress($address);
+    }
+
+    private function fillFromAddress(UserAddress $address): void
+    {
+        $this->selectedAddressId = (string) $address->id;
+        $this->name = $address->recipient_name;
+        $this->phone = $address->phone;
+        $this->line1 = $address->line1;
+        $this->line2 = $address->line2 ?? '';
+        $this->city = $address->city;
+        $this->state = $address->state ?? '';
+        $this->postalCode = $address->postal_code ?? '';
+        $this->country = $address->country;
     }
 
     #[Computed]
@@ -63,25 +127,39 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
 
     public function placeOrder(): void
     {
-        $this->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'line1' => ['required', 'string', 'max:255'],
+            'line2' => ['nullable', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:255'],
+            'state' => ['nullable', 'string', 'max:255'],
             'postalCode' => ['required', 'string', 'max:32'],
+            'country' => ['required', 'string', 'size:2'],
             'phone' => ['required', 'string', 'max:32'],
             'note' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ];
+
+        if ($this->saveAddress) {
+            $rules['addressLabel'] = ['required', 'string', 'max:40'];
+        }
+
+        $this->validate($rules);
+
+        $shippingAddress = [
+            'name' => $this->name,
+            'line1' => $this->line1,
+            'line2' => $this->line2 !== '' ? $this->line2 : null,
+            'city' => $this->city,
+            'state' => $this->state !== '' ? $this->state : null,
+            'postal_code' => $this->postalCode,
+            'country' => strtoupper($this->country),
+            'phone' => $this->phone,
+        ];
 
         try {
             $orders = app(CheckoutService::class)->place(
                 auth()->user(),
-                [
-                    'name' => $this->name,
-                    'line1' => $this->line1,
-                    'city' => $this->city,
-                    'postal_code' => $this->postalCode,
-                    'phone' => $this->phone,
-                ],
+                $shippingAddress,
                 $this->note !== '' ? $this->note : null,
             );
         } catch (CheckoutException $exception) {
@@ -96,10 +174,45 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
             return;
         }
 
+        // The order is already committed; a problem remembering the address
+        // must never turn a successful checkout into an error screen.
+        if ($this->saveAddress) {
+            try {
+                $this->rememberAddress($shippingAddress);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
+
         $this->redirect(route('orders.index', array_filter([
             'placed' => 1,
             'order' => $orders->first()?->number,
         ])), navigate: true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $shippingAddress
+     */
+    private function rememberAddress(array $shippingAddress): void
+    {
+        $user = auth()->user();
+
+        $address = $user->addresses()->create([
+            'label' => $this->addressLabel !== '' ? $this->addressLabel : 'Home',
+            'recipient_name' => $shippingAddress['name'],
+            'phone' => $shippingAddress['phone'],
+            'line1' => $shippingAddress['line1'],
+            'line2' => $shippingAddress['line2'],
+            'city' => $shippingAddress['city'],
+            'state' => $shippingAddress['state'],
+            'postal_code' => $shippingAddress['postal_code'],
+            'country' => $shippingAddress['country'],
+            'is_default' => $user->addresses()->doesntExist(),
+        ]);
+
+        unset($this->savedAddresses);
+
+        $this->selectedAddressId = (string) $address->id;
     }
 };
 ?>
@@ -137,6 +250,26 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
                         </div>
                     </div>
 
+                    @if ($this->savedAddresses()->isNotEmpty())
+                        <div class="mt-4 rounded-xl border border-ink/20 bg-white/70 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+                            <div class="flex items-center justify-between gap-3">
+                                <label for="saved-address" class="ui-label">Saved addresses</label>
+                                <a href="{{ route('addresses.index') }}" class="text-xs font-semibold text-honey-deep underline-offset-4 hover:underline dark:text-honey" wire:navigate>Manage</a>
+                            </div>
+
+                            <select id="saved-address" wire:model.live="selectedAddressId" class="ui-field mt-1.5">
+                                <option value="">Use a new address</option>
+                                @foreach ($this->savedAddresses() as $address)
+                                    <option value="{{ $address->id }}">
+                                        {{ $address->label }} — {{ $address->recipient_name }}, {{ $address->line1 }}, {{ $address->city }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            @error('selectedAddressId') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
+
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
                         <label class="block sm:col-span-2">
                             <span class="ui-label">Full name</span>
@@ -150,6 +283,12 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
                             @error('line1') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                         </label>
 
+                        <label class="block sm:col-span-2">
+                            <span class="ui-label">Apartment, suite or landmark (optional)</span>
+                            <input type="text" wire:model="line2" autocomplete="address-line2" class="ui-field mt-1.5" @error('line2') aria-invalid="true" @enderror>
+                            @error('line2') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
+                        </label>
+
                         <label class="block">
                             <span class="ui-label">City</span>
                             <input type="text" wire:model="city" autocomplete="address-level2" class="ui-field mt-1.5" @error('city') aria-invalid="true" @enderror>
@@ -157,9 +296,21 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
                         </label>
 
                         <label class="block">
+                            <span class="ui-label">State or province (optional)</span>
+                            <input type="text" wire:model="state" autocomplete="address-level1" class="ui-field mt-1.5" @error('state') aria-invalid="true" @enderror>
+                            @error('state') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
+                        </label>
+
+                        <label class="block">
                             <span class="ui-label">Postal code</span>
                             <input type="text" wire:model="postalCode" autocomplete="postal-code" class="ui-field mt-1.5" @error('postalCode') aria-invalid="true" @enderror>
                             @error('postalCode') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
+                        </label>
+
+                        <label class="block">
+                            <span class="ui-label">Country</span>
+                            <input type="text" wire:model="country" autocomplete="country" maxlength="2" placeholder="PH" class="ui-field mt-1.5 uppercase" @error('country') aria-invalid="true" @enderror>
+                            @error('country') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                         </label>
 
                         <label class="block sm:col-span-2">
@@ -173,6 +324,29 @@ new #[Livewire\Attributes\Title('Checkout')] class extends Component
                             <textarea wire:model="note" rows="3" class="ui-field mt-1.5" placeholder="Gate code, delivery instructions, a gift note…"></textarea>
                             @error('note') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                         </label>
+
+                        <div class="space-y-3 sm:col-span-2">
+                            <label class="flex items-start gap-3 rounded-xl border border-ink/20 bg-white/70 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+                                <input type="checkbox" wire:model.live="saveAddress" class="mt-0.5 size-5 shrink-0 rounded border-ink/50 text-honey focus:ring-honey">
+                                <span>
+                                    <span class="block text-sm font-medium">Save this address</span>
+                                    <span class="block text-xs text-zinc-500 dark:text-zinc-400">Keep it for next time. You can manage saved addresses from your profile.</span>
+                                </span>
+                            </label>
+
+                            @if ($saveAddress)
+                                <label class="block">
+                                    <span class="ui-label">Address label</span>
+                                    <input type="text" wire:model="addressLabel" maxlength="40" list="checkout-address-labels" placeholder="Home, Work, Other" class="ui-field mt-1.5" @error('addressLabel') aria-invalid="true" @enderror>
+                                    <datalist id="checkout-address-labels">
+                                        <option value="Home"></option>
+                                        <option value="Work"></option>
+                                        <option value="Other"></option>
+                                    </datalist>
+                                    @error('addressLabel') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
+                                </label>
+                            @endif
+                        </div>
                     </div>
                 </section>
 

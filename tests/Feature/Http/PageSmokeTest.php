@@ -36,7 +36,16 @@ it('renders the seller pages for an approved seller', function () {
     Business::factory()->for($seller, 'owner')->create();
 
     $this->actingAs($seller)->get(route('seller.products'))->assertOk();
-    $this->actingAs($seller)->get(route('seller.orders'))->assertOk();
+    $this->actingAs($seller)->get(route('seller.orders'))->assertOk()->assertSee('Return');
+});
+
+it('renders the admin pages for an admin', function () {
+    $this->seed(RoleSeeder::class);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('admin.businesses'))->assertOk()->assertSee('Return');
 });
 
 it('renders the onboarding and pending pages', function () {

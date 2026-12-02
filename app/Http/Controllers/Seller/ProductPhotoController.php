@@ -2,29 +2,29 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Actions\StoreProductPhotos;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
-use App\Models\ProductImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
-use Throwable;
 
 /**
  * Accepts product photos as a normal multipart form. Deliberately avoids
  * Livewire's temporary S3 upload path: the Cloud bucket has no CORS and
- * Livewire refuses multiple files on an S3 temp disk. The file is written
- * straight to the public disk on the server.
+ * Livewire refuses multiple files on an S3 temp disk. Storage lives in the
+ * shared StoreProductPhotos action.
  */
 class ProductPhotoController extends Controller
 {
-    public function store(Request $request, Product $product): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        Product $product,
+        StoreProductPhotos $storeProductPhotos,
+    ): RedirectResponse {
         $business = $request->user()?->sellerBusiness();
 
         abort_unless($business !== null && $product->business_id === $business->id, 404);
@@ -36,7 +36,7 @@ class ProductPhotoController extends Controller
             'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $files = $request->file('photos', []);
+        $files = array_values($request->file('photos', []));
         $totalBytes = collect($files)->sum(fn ($file): int => (int) $file->getSize());
 
         if ($totalBytes > 20 * 1024 * 1024) {
@@ -55,37 +55,11 @@ class ProductPhotoController extends Controller
             ]);
         }
 
-        $position = ((int) ($product->images()->max('position') ?? -1)) + 1;
-        $stored = [];
-
-        try {
-            DB::transaction(function () use ($files, $product, &$position, &$stored): void {
-                foreach ($files as $file) {
-                    $path = $file->store('products', 'public');
-
-                    if ($path === false) {
-                        throw new RuntimeException('The photo could not be stored.');
-                    }
-
-                    $stored[] = $path;
-
-                    ProductImage::create([
-                        'product_id' => $product->id,
-                        'path' => $path,
-                        'alt_text' => null,
-                        'position' => $position++,
-                    ]);
-                }
-            });
-        } catch (Throwable $exception) {
-            Storage::disk('public')->delete($stored);
-
-            throw $exception;
-        }
+        $count = DB::transaction(fn (): int => $storeProductPhotos->handle($product, $files));
 
         return back()->with(
             'status',
-            count($files).' '.Str::plural('photo', count($files)).' added to '.$product->name.'.',
+            $count.' '.Str::plural('photo', $count).' added to '.$product->name.'.',
         );
     }
 }

@@ -73,6 +73,20 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Order::class);
     }
 
+    /** @return HasMany<UserAddress, $this> */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class)
+            ->orderByDesc('is_default')
+            ->orderBy('id');
+    }
+
+    /** @return HasOne<DeliveryRider, $this> */
+    public function deliveryRider(): HasOne
+    {
+        return $this->hasOne(DeliveryRider::class);
+    }
+
     /** @return HasMany<Review, $this> */
     public function reviews(): HasMany
     {

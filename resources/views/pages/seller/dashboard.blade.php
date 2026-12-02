@@ -128,6 +128,8 @@ new #[Livewire\Attributes\Title('Seller dashboard')] class extends Component
         </x-slot:actions>
     </x-ui.mobile-header>
 
+    <x-ui.return-button :href="route('marketplace')" />
+
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Seller desk</p>

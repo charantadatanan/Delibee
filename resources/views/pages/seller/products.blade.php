@@ -3,23 +3,12 @@
 use App\Enums\ProductStatus;
 use App\Models\Category;
 use App\Models\Product;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new #[Livewire\Attributes\Title('Inventory')] class extends Component
 {
     public bool $creating = false;
-
-    public string $name = '';
-
-    public string $description = '';
-
-    public string $price = '';
-
-    public int $stock = 0;
-
-    public string $category = '';
 
     public ?int $restockingId = null;
 
@@ -148,55 +137,13 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
         unset($this->products);
     }
 
-    public function save(): void
-    {
-        $this->authorize('update', $this->business());
-
-        $validated = $this->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string', 'max:4000'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'stock' => ['required', 'integer', 'min:0'],
-            'category' => ['required', 'string'],
-        ]);
-
-        $category = Category::query()->where('slug', $validated['category'])->firstOrFail();
-
-        Product::create([
-            'business_id' => $this->business()->id,
-            'category_id' => $category->id,
-            'name' => $validated['name'],
-            'slug' => $this->uniqueSlug($validated['name']),
-            'description' => $validated['description'] !== '' ? $validated['description'] : null,
-            'price_minor' => (int) round(((float) $validated['price']) * 100),
-            'currency' => $this->business()->currency,
-            'stock' => $validated['stock'],
-            'status' => ProductStatus::Active,
-        ]);
-
-        $this->reset(['creating', 'name', 'description', 'price', 'stock', 'category']);
-
-        unset($this->products, $this->lowStockCount);
-
-        \Flux\Flux::toast('Product listed. Add photos from the product card.', variant: 'success');
-    }
-
-    private function uniqueSlug(string $name): string
-    {
-        $base = Str::slug($name) ?: 'product';
-
-        do {
-            $slug = $base.'-'.Str::lower(Str::random(4));
-        } while (Product::where('slug', $slug)->exists());
-
-        return $slug;
-    }
 };
 ?>
 
 @php
     $business = $this->business();
     $restocking = $this->restockingProduct();
+    $showCreateForm = $creating || $errors->hasAny(['name', 'description', 'price', 'stock', 'category', 'photos', 'photos.*']);
 @endphp
 
 <div class="space-y-5">
@@ -206,7 +153,7 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
         </div>
     @endif
 
-    @if ($errors->has('photos') || $errors->has('photos.*'))
+    @if (! $showCreateForm && ($errors->has('photos') || $errors->has('photos.*')))
         <div class="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300" role="alert">
             @foreach ($errors->get('photos') as $message)
                 <p>{{ $message }}</p>
@@ -219,6 +166,8 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
         </div>
     @endif
     <x-ui.mobile-header :title="__('Inventory')" :back="route('seller.dashboard')" />
+
+    <x-ui.return-button :href="route('seller.dashboard')" />
 
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="hidden lg:block">
@@ -312,56 +261,73 @@ new #[Livewire\Attributes\Title('Inventory')] class extends Component
         </section>
     @endif
 
-    @if ($creating)
-        <form wire:submit="save" class="ui-card bg-paper p-4 dark:bg-zinc-900 sm:p-5">
+    @if ($showCreateForm)
+        <form method="POST"
+              action="{{ route('seller.products.store') }}"
+              enctype="multipart/form-data"
+              class="ui-card bg-paper p-4 dark:bg-zinc-900 sm:p-5">
+            @csrf
+
             <h2 class="font-display text-xl font-semibold">Add New Product</h2>
             <p class="text-xs text-zinc-500 dark:text-zinc-400">New listings go live as soon as you publish.</p>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 <label class="block sm:col-span-2">
                     <span class="ui-label">Name</span>
-                    <input type="text" wire:model="name" placeholder="Golden Mangoes" class="ui-field mt-1.5">
+                    <input type="text" name="name" value="{{ old('name') }}" required maxlength="150" placeholder="Golden Mangoes" class="ui-field mt-1.5">
                     @error('name') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                 </label>
 
                 <label class="block sm:col-span-2">
                     <span class="ui-label">Description</span>
-                    <textarea wire:model="description" rows="3" class="ui-field mt-1.5" placeholder="What makes it good?"></textarea>
+                    <textarea name="description" rows="3" maxlength="4000" class="ui-field mt-1.5" placeholder="What makes it good?">{{ old('description') }}</textarea>
                     @error('description') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                 </label>
 
                 <label class="block">
                     <span class="ui-label">Price</span>
-                    <input type="number" step="0.01" min="0" wire:model="price" class="ui-field mt-1.5">
+                    <input type="number" step="0.01" min="0" name="price" value="{{ old('price') }}" required class="ui-field mt-1.5">
                     @error('price') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                 </label>
 
                 <label class="block">
                     <span class="ui-label">Stock</span>
-                    <input type="number" min="0" wire:model="stock" class="ui-field mt-1.5">
+                    <input type="number" min="0" name="stock" value="{{ old('stock') }}" required class="ui-field mt-1.5">
                     @error('stock') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                 </label>
 
                 <label class="block sm:col-span-2">
                     <span class="ui-label">Category</span>
-                    <select wire:model="category" class="ui-field mt-1.5">
+                    <select name="category" required class="ui-field mt-1.5">
                         <option value="">Choose a category</option>
                         @foreach ($this->categories() as $category)
-                            <option value="{{ $category->slug }}">{{ $category->name }}</option>
+                            <option value="{{ $category->slug }}" @selected(old('category') === $category->slug)>{{ $category->name }}</option>
                         @endforeach
                     </select>
                     @error('category') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
                 </label>
 
+                <label class="block sm:col-span-2">
+                    <span class="ui-label">Photos <span class="font-normal normal-case text-zinc-500 dark:text-zinc-400">(optional)</span></span>
+                    <input type="file"
+                           name="photos[]"
+                           multiple
+                           accept="image/jpeg,image/png,image/webp"
+                           class="ui-field mt-1.5 min-h-11 cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-honey file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink">
+                    <span class="mt-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Up to 10 photos; JPG, PNG or WebP, 5 MB each, 20 MB total. The first photo is the card image.
+                    </span>
+                    @error('photos') <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p> @enderror
+                    @foreach ($errors->get('photos.*') as $messages)
+                        @foreach ($messages as $message)
+                            <p class="mt-1 text-xs font-medium text-red-700 dark:text-red-400">{{ $message }}</p>
+                        @endforeach
+                    @endforeach
+                </label>
             </div>
 
-            <p class="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-                Photos can be added after publishing with the Add image action on the product card.
-            </p>
-
-            <button type="submit" wire:loading.attr="disabled" class="ui-btn mt-4">
-                <span wire:loading.remove wire:target="save">Publish product</span>
-                <span wire:loading wire:target="save">Publishing…</span>
+            <button type="submit" class="ui-btn mt-4">
+                Publish product
             </button>
         </form>
     @endif

@@ -8,8 +8,8 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * The MVP roles are customer, seller and admin. Delivery and support roles
- * come later.
+ * The MVP roles are customer, seller, rider and admin. Support roles come
+ * later.
  */
 class RoleSeeder extends Seeder
 {
@@ -22,6 +22,7 @@ class RoleSeeder extends Seeder
         'product.update',
         'review.moderate',
         'order.manage',
+        'delivery.update',
     ];
 
     public function run(): void
@@ -36,9 +37,11 @@ class RoleSeeder extends Seeder
 
         $customer = Role::findOrCreate('customer', 'web');
         $seller = Role::findOrCreate('seller', 'web');
+        $rider = Role::findOrCreate('rider', 'web');
         $admin = Role::findOrCreate('admin', 'web');
 
         $seller->syncPermissions(['product.create', 'product.update', 'order.manage']);
+        $rider->syncPermissions(['delivery.update']);
         $admin->syncPermissions(Permission::all());
         $customer->syncPermissions([]);
     }

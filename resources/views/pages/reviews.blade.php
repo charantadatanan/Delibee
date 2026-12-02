@@ -23,6 +23,8 @@ new #[Livewire\Attributes\Title('My Reviews')] class extends Component
 <div class="space-y-5">
     <x-ui.mobile-header :title="__('My Reviews')" :back="route('dashboard')" />
 
+    <x-ui.return-button :href="route('dashboard')" />
+
     <div class="hidden lg:block">
         <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Honey rating</p>
         <h1 class="mt-1 font-display text-4xl font-semibold tracking-tight">My Reviews</h1>

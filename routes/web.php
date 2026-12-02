@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\EmailVerificationCodeController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\Seller\CreateProductController;
 use App\Http\Controllers\Seller\ProductPhotoController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,7 @@ Route::get('auth/{provider}/callback', [SocialAuthController::class, 'callback']
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'pages.dashboard')->name('dashboard');
+    Route::livewire('addresses', 'pages::addresses')->name('addresses.index');
     Route::livewire('reviews', 'pages::reviews')->name('reviews.index');
 
     // Honey Pot and checkout.
@@ -44,6 +46,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Bee Flight tracking.
     Route::livewire('orders', 'pages::orders.index')->name('orders.index');
     Route::livewire('orders/{order}', 'pages::orders.show')->name('orders.show');
+    Route::livewire('orders/{order}/delivery', 'pages::orders.delivery')->name('orders.delivery');
 
     // Honey Rewards.
     Route::livewire('rewards', 'pages::rewards')->name('rewards');
@@ -64,6 +67,8 @@ Route::middleware(['auth', 'verified', 'seller'])->group(function () {
     Route::livewire('seller/dashboard', 'pages::seller.dashboard')->name('seller.dashboard');
     Route::livewire('seller/analytics', 'pages::seller.analytics')->name('seller.analytics');
     Route::livewire('seller/products', 'pages::seller.products')->name('seller.products');
+    Route::post('seller/products', [CreateProductController::class, 'store'])
+        ->name('seller.products.store');
     Route::post('seller/products/{product}/photos', [ProductPhotoController::class, 'store'])
         ->name('seller.products.photos.store');
     Route::livewire('seller/orders', 'pages::seller.orders')->name('seller.orders');
@@ -74,6 +79,13 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::livewire('admin/businesses', 'pages::admin.businesses')->name('admin.businesses');
     Route::livewire('admin/orders', 'pages::admin.orders')->name('admin.orders');
     Route::livewire('admin/reviews', 'pages::admin.reviews')->name('admin.reviews');
+    Route::livewire('admin/deliveries', 'pages::admin.deliveries')->name('admin.deliveries');
+    Route::livewire('admin/riders', 'pages::admin.riders')->name('admin.riders');
+});
+
+// Rider desk: assigned deliveries and status updates.
+Route::middleware(['auth', 'verified', 'rider'])->group(function () {
+    Route::livewire('rider/deliveries', 'pages::rider.deliveries')->name('rider.deliveries');
 });
 
 require __DIR__.'/settings.php';

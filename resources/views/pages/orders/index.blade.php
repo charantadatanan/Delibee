@@ -74,6 +74,8 @@ new #[Livewire\Attributes\Title('Bee Flight — Your Orders')] class extends Com
 <div class="space-y-5">
     <x-ui.mobile-header :title="__('My Orders')" :back="route('dashboard')" />
 
+    <x-ui.return-button :href="route('dashboard')" />
+
     @if (request()->boolean('placed'))
         @php($placed = $this->placedOrder())
 

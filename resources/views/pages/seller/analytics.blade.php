@@ -151,6 +151,8 @@ new #[Livewire\Attributes\Title('Seller analytics')] class extends Component
 <div class="space-y-5">
     <x-ui.mobile-header :title="__('Analytics')" :back="route('seller.dashboard')" />
 
+    <x-ui.return-button :href="route('seller.dashboard')" />
+
     <div class="hidden lg:flex lg:items-end lg:justify-between lg:gap-4">
         <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-honey-deep dark:text-honey">Seller desk</p>
